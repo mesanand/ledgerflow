@@ -35,7 +35,7 @@ stats as (
         stddev_samp(charge_amount) / nullif(avg(charge_amount), 0) as amount_cv,
         -- share of charges identical to the previous one: ~1.0 for subscriptions
         avg(case when abs(charge_amount - prior_amount) <= 0.01 then 1.0 else 0.0 end)
-            filter (where prior_amount is not null) as repeat_price_share,
+        filter (where prior_amount is not null) as repeat_price_share,
         max(case when recency_rank = 1 then charge_amount end) as last_amount,
         min(transaction_date) as first_charge_date,
         max(transaction_date) as last_charge_date
@@ -78,7 +78,7 @@ select
     classified.typical_amount,
     classified.last_amount,
     case
-        classified.cadence
+    classified.cadence
         when 'weekly' then classified.last_amount * 52 / 12
         when 'biweekly' then classified.last_amount * 26 / 12
         when 'monthly' then classified.last_amount
