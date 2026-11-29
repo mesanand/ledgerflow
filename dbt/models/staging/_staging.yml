@@ -1,0 +1,68 @@
+version: 2
+models:
+- name: stg_bank__transaction_events
+  description: Typed CDC events with sign convention flipped to inflow-positive.
+  columns:
+  - name: event_id
+    data_tests:
+    - unique
+    - not_null
+  - name: amount
+    description: Signed amount, inflow positive. Null for `removed` events.
+    data_tests:
+    - not_null:
+        config:
+          where: event_type != 'removed'
+  - name: currency_code
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - USD
+        config:
+          where: event_type != 'removed'
+  - name: account_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_bank__accounts')
+          field: account_id
+- name: stg_bank__accounts
+  columns:
+  - name: account_id
+    data_tests:
+    - unique
+    - not_null
+  - name: account_type
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - depository
+          - credit
+          - loan
+          - investment
+- name: stg_user__category_labels
+  columns:
+  - name: transaction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: user_category
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('categories')
+          field: category
+- name: stg_ml__category_predictions
+  columns:
+  - name: transaction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: ml_category
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('categories')
+          field: category

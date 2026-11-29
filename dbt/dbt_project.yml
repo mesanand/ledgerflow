@@ -1,0 +1,65 @@
+name: ledgerflow
+version: "1.0.0"
+config-version: 2
+profile: ledgerflow
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+vars:
+  # Below this ML confidence the transaction stays 'Uncategorized' and is queued for review.
+  ml_confidence_threshold: 0.55
+  # Robust z-score cut-off (Iglewicz & Hoaglin recommend 3.5 for MAD-based scores).
+  anomaly_robust_z_threshold: 3.5
+  anomaly_lookback_days: 180
+  anomaly_min_history: 8
+  anomaly_min_merchant_history: 8
+  # Materiality: ignore statistically odd but financially trivial charges.
+  anomaly_min_excess_amount: 25
+  # Floor on MAD (log space) so fixed-price merchants still get a finite robust z-score.
+  anomaly_min_mad_log: 0.05
+  duplicate_window_days: 2
+  duplicate_min_amount: 15
+  new_merchant_multiple_of_p90: 3
+  # Data-quality SLA: fail the build if more than this share of spend rows is unresolved.
+  max_uncategorized_share: 0.05
+
+seeds:
+  ledgerflow:
+    +schema: seeds
+    categories:
+      +column_types:
+        category: varchar
+        category_group: varchar
+        is_essential: boolean
+        monthly_budget: decimal(10,2)
+    category_rules:
+      +column_types:
+        rule_id: varchar
+        match_pattern: varchar
+        category: varchar
+        priority: integer
+        flow_direction: varchar
+
+models:
+  ledgerflow:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table
+      anomalies:
+        +tags: ["anomalies"]
+
+tests:
+  ledgerflow:
+    +severity: error

@@ -1,0 +1,45 @@
+name: Nightly refresh
+
+# Scheduled production-style run: simulates two daily incremental syncs against the mock
+# bank API (provider clock advances between them), rebuilds the warehouse, runs every dbt
+# test + source freshness, and publishes the warehouse as an artifact. Fails loudly (and
+# GitHub emails the owner) if any data-quality gate breaks.
+
+on:
+  schedule:
+    - cron: "0 11 * * *" # 06:00 America/New_York (EST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEDGERFLOW_TARGET: ci
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Day 1 - initial backfill up to yesterday
+        run: ledgerflow run --as-of 2026-10-30T06:00
+      - name: Day 2 - incremental sync picks up only new events
+        run: |
+          ledgerflow run --no-regenerate
+          python -c "import json; s=json.load(open('reports/run_summary.json'))['stages']['extract_load']; print('incremental events:', s['events_inserted']); assert s['events_inserted'] > 0"
+      - name: Source freshness
+        env:
+          LEDGERFLOW_DB_PATH: ${{ github.workspace }}/warehouse/ledgerflow.duckdb
+        run: dbt source freshness --project-dir dbt --profiles-dir dbt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warehouse-${{ github.run_id }}
+          path: |
+            warehouse/ledgerflow.duckdb
+            reports/
+          retention-days: 7

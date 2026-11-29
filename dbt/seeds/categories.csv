@@ -1,0 +1,18 @@
+category,category_group,is_essential,monthly_budget
+Income,income,false,0
+Housing,fixed,true,2300
+Utilities,fixed,true,330
+Groceries,essential,true,550
+Dining,discretionary,false,400
+Coffee,discretionary,false,70
+Transportation,essential,true,250
+Shopping,discretionary,false,300
+Entertainment,discretionary,false,100
+Subscriptions,discretionary,false,75
+Health & Fitness,essential,true,120
+Personal Care,discretionary,false,60
+Travel,discretionary,false,300
+Education,discretionary,false,40
+Fees & Interest,fees,false,10
+Transfer,transfer,false,0
+Uncategorized,unknown,false,0

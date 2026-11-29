@@ -1,0 +1,282 @@
+version: 2
+models:
+- name: int_transactions__current_state
+  description: Current state of each transaction after applying added/modified/removed events.
+  columns:
+  - name: transaction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: amount
+    data_tests:
+    - not_null
+- name: int_transactions__merchant_normalized
+  description: Adds `merchant_key` (normalised descriptor) and flow direction.
+  columns:
+  - name: transaction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: merchant_key
+    data_tests:
+    - not_null
+- name: int_merchant_label_memory
+  description: Modal user label per merchant, applied to that merchant's unlabelled transactions when labels agree
+    >= 60%.
+  columns:
+  - name: merchant_key
+    data_tests:
+    - unique
+    - not_null
+  - name: memory_category
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('categories')
+          field: category
+  - name: label_agreement
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0.6
+          max_value: 1
+- name: int_transactions__rule_categorized
+  description: Joins seed-driven regex rules and user labels. Feature table for the ML categoriser.
+  columns:
+  - name: transaction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: rule_category
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('categories')
+          field: category
+- name: int_transactions__categorized
+  description: Final category with lineage (`category_source`).
+  columns:
+  - name: transaction_id
+    data_tests:
+    - unique
+    - not_null
+  - name: category
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('categories')
+          field: category
+  - name: category_source
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - user
+          - rule
+          - merchant_memory
+          - ml
+          - unresolved
+unit_tests:
+- name: test_merchant_normalization_strips_noise
+  description: Processor prefixes, debit wrappers, store numbers and city/state are removed.
+  model: int_transactions__merchant_normalized
+  given:
+  - input: ref('int_transactions__current_state')
+    rows:
+    - transaction_id: t1
+      amount: -6.1
+      raw_description: PURCHASE AUTHORIZED ON 03/14 SQ *BLUE BOTTLE COFFEE
+    - transaction_id: t2
+      amount: -58.2
+      raw_description: 'TRADER JOE S #552 CAMBRIDGE MA'
+    - transaction_id: t3
+      amount: -19.99
+      raw_description: AMZN MKTP US*84736251
+    - transaction_id: t4
+      amount: -42.0
+      raw_description: TST* JOE'S PIZZA BOSTON MA
+    - transaction_id: t5
+      amount: 500.0
+      raw_description: ONLINE TRANSFER FROM CHK XXXXXX1907
+    - transaction_id: t6
+      amount: -31.0
+      raw_description: TARGET T-1234 SOMERVILLE MA
+  expect:
+    rows:
+    - transaction_id: t1
+      merchant_key: BLUE BOTTLE COFFEE
+      flow_direction: outflow
+    - transaction_id: t2
+      merchant_key: TRADER JOE S
+      flow_direction: outflow
+    - transaction_id: t3
+      merchant_key: AMZN MKTP US
+      flow_direction: outflow
+    - transaction_id: t4
+      merchant_key: JOE'S PIZZA
+      flow_direction: outflow
+    - transaction_id: t5
+      merchant_key: ONLINE TRANSFER FROM CHK
+      flow_direction: inflow
+    - transaction_id: t6
+      merchant_key: TARGET
+      flow_direction: outflow
+- name: test_current_state_applies_cdc
+  description: Removed and superseded-pending rows disappear; the latest modification wins.
+  model: int_transactions__current_state
+  given:
+  - input: ref('stg_bank__transaction_events')
+    rows:
+    - event_sequence: 1
+      event_type: added
+      transaction_id: pend1
+      amount: -30
+      is_pending: true
+    - event_sequence: 2
+      event_type: removed
+      transaction_id: pend1
+    - event_sequence: 3
+      event_type: added
+      transaction_id: post1
+      amount: -36
+      is_pending: false
+      pending_transaction_id: pend1
+    - event_sequence: 4
+      event_type: added
+      transaction_id: t2
+      amount: -10
+      raw_description: OLD
+    - event_sequence: 5
+      event_type: modified
+      transaction_id: t2
+      amount: -10
+      raw_description: NEW
+    - event_sequence: 6
+      event_type: added
+      transaction_id: pend2
+      amount: -5
+      is_pending: true
+    - event_sequence: 7
+      event_type: added
+      transaction_id: post2
+      amount: -5
+      is_pending: false
+      pending_transaction_id: pend2
+  expect:
+    rows:
+    - transaction_id: post1
+      amount: -36
+    - transaction_id: t2
+      amount: -10
+    - transaction_id: post2
+      amount: -5
+- name: test_modification_wins
+  description: A later `modified` event replaces the descriptor of the original `added` event.
+  model: int_transactions__current_state
+  given:
+  - input: ref('stg_bank__transaction_events')
+    rows:
+    - event_sequence: 1
+      event_type: added
+      transaction_id: t2
+      amount: -10
+      raw_description: OLD
+    - event_sequence: 2
+      event_type: modified
+      transaction_id: t2
+      amount: -10
+      raw_description: NEW
+  expect:
+    rows:
+    - transaction_id: t2
+      raw_description: NEW
+      last_event_type: modified
+- name: test_category_precedence
+  description: user label > rule > merchant memory > confident ML; low-confidence ML stays unresolved.
+  model: int_transactions__categorized
+  overrides:
+    vars:
+      ml_confidence_threshold: 0.55
+  given:
+  - input: ref('int_transactions__rule_categorized')
+    rows:
+    - transaction_id: a
+      user_category: Dining
+      rule_category: Coffee
+    - transaction_id: b
+      user_category: null
+      rule_category: Coffee
+    - transaction_id: c
+      user_category: null
+      rule_category: null
+    - transaction_id: d
+      user_category: null
+      rule_category: null
+    - transaction_id: e
+      user_category: null
+      rule_category: null
+      memory_category: Coffee
+  - input: ref('stg_ml__category_predictions')
+    rows:
+    - transaction_id: a
+      ml_category: Shopping
+      ml_confidence: 0.99
+    - transaction_id: b
+      ml_category: Shopping
+      ml_confidence: 0.99
+    - transaction_id: c
+      ml_category: Groceries
+      ml_confidence: 0.8
+    - transaction_id: d
+      ml_category: Groceries
+      ml_confidence: 0.3
+    - transaction_id: e
+      ml_category: Groceries
+      ml_confidence: 0.9
+  expect:
+    rows:
+    - transaction_id: a
+      category: Dining
+      category_source: user
+    - transaction_id: b
+      category: Coffee
+      category_source: rule
+    - transaction_id: c
+      category: Groceries
+      category_source: ml
+    - transaction_id: d
+      category: Uncategorized
+      category_source: unresolved
+    - transaction_id: e
+      category: Coffee
+      category_source: merchant_memory
+- name: test_merchant_memory_requires_agreement
+  description: A merchant with conflicting labels (50/50) gets no memory; a consistent one does.
+  model: int_merchant_label_memory
+  given:
+  - input: ref('stg_user__category_labels')
+    rows:
+    - transaction_id: '1'
+      user_category: Coffee
+    - transaction_id: '2'
+      user_category: Coffee
+    - transaction_id: '3'
+      user_category: Dining
+    - transaction_id: '4'
+      user_category: Groceries
+  - input: ref('int_transactions__merchant_normalized')
+    rows:
+    - transaction_id: '1'
+      merchant_key: UNION ROASTERS
+    - transaction_id: '2'
+      merchant_key: UNION ROASTERS
+    - transaction_id: '3'
+      merchant_key: ELM MARKET
+    - transaction_id: '4'
+      merchant_key: ELM MARKET
+  expect:
+    rows:
+    - merchant_key: UNION ROASTERS
+      memory_category: Coffee
+      supporting_labels: 2
