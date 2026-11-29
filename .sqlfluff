@@ -1,0 +1,24 @@
+[sqlfluff]
+dialect = duckdb
+templater = dbt
+max_line_length = 120
+# Layout/capitalisation are style; we lint for correctness + consistency.
+exclude_rules = LT05, ST06, AM04, RF04, ST05
+large_file_skip_byte_limit = 40000
+
+[sqlfluff:templater:dbt]
+project_dir = dbt
+profiles_dir = dbt
+
+[sqlfluff:indentation]
+indent_unit = space
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit

@@ -1,0 +1,45 @@
+version: 2
+seeds:
+- name: categories
+  description: Category taxonomy with group, essential flag and monthly budget.
+  columns:
+  - name: category
+    data_tests:
+    - unique
+    - not_null
+  - name: category_group
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - income
+          - fixed
+          - essential
+          - discretionary
+          - fees
+          - transfer
+          - unknown
+- name: category_rules
+  description: 'Ordered regex rules (lowest priority number wins) matched against `merchant_key | raw_description`.
+    Analysts own this file.
+
+    '
+  columns:
+  - name: rule_id
+    data_tests:
+    - unique
+    - not_null
+  - name: category
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('categories')
+          field: category
+  - name: flow_direction
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - inflow
+          - outflow
+          - any

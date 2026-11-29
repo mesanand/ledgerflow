@@ -1,0 +1,79 @@
+version: 2
+sources:
+- name: bank
+  description: Plaid-style aggregator data landed by `ledgerflow.ingestion` (append-only CDC events).
+  schema: raw
+  loaded_at_field: _loaded_at
+  freshness:
+    warn_after:
+      count: 2
+      period: day
+    error_after:
+      count: 7
+      period: day
+  tables:
+  - name: transaction_events
+    identifier: bank_transaction_events
+    description: 'One row per added / modified / removed event from `/transactions/sync`. Content-addressed `event_id`
+      makes loads idempotent.
+
+      '
+    columns:
+    - name: event_id
+      data_tests:
+      - unique
+      - not_null
+    - name: event_sequence
+      data_tests:
+      - unique
+      - not_null
+    - name: event_type
+      data_tests:
+      - not_null
+      - accepted_values:
+          arguments:
+            values:
+            - added
+            - modified
+            - removed
+    - name: transaction_id
+      data_tests:
+      - not_null
+  - name: accounts
+    identifier: bank_accounts
+    freshness: null
+    columns:
+    - name: account_id
+      data_tests:
+      - unique
+      - not_null
+- name: user
+  description: Categories the user assigned by hand in the app (full-refresh export).
+  schema: raw
+  tables:
+  - name: category_labels
+    identifier: user_category_labels
+    columns:
+    - name: transaction_id
+      data_tests:
+      - unique
+      - not_null
+- name: ml
+  description: Written by `ledgerflow.ml.categorizer` between the two dbt build phases.
+  schema: raw
+  tables:
+  - name: category_predictions
+    identifier: ml_category_predictions
+    columns:
+    - name: transaction_id
+      data_tests:
+      - unique
+      - not_null
+    - name: confidence
+      data_tests:
+      - dbt_utils.accepted_range:
+          arguments:
+            min_value: 0
+            max_value: 1
+  - name: model_runs
+    identifier: ml_model_runs

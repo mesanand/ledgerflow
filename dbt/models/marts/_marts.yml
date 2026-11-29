@@ -1,0 +1,230 @@
+version: 2
+models:
+- name: fct_transactions
+  description: 'One row per live transaction (pending and posted) with final category, lineage of that category
+    (`category_source`) and spend semantics. **Contract enforced.**
+
+    '
+  config:
+    contract:
+      enforced: true
+  columns:
+  - name: transaction_id
+    data_type: varchar
+    constraints:
+    - type: not_null
+    - type: primary_key
+    data_tests:
+    - unique
+    - not_null
+  - name: account_id
+    data_type: varchar
+    constraints:
+    - type: not_null
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_accounts')
+          field: account_id
+  - name: account_type
+    data_type: varchar
+  - name: transaction_date
+    data_type: date
+    data_tests:
+    - not_null
+  - name: authorized_date
+    data_type: date
+  - name: transaction_month
+    data_type: date
+  - name: amount
+    data_type: decimal(12,2)
+    description: Signed amount; inflow positive, outflow negative.
+    data_tests:
+    - not_null
+    - dbt_utils.expression_is_true:
+        arguments:
+          expression: '!= 0'
+  - name: flow_direction
+    data_type: varchar
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - inflow
+          - outflow
+  - name: net_spend_amount
+    data_type: decimal(12,2)
+    description: Outflow as a positive number, refunds negative, 0 for income and transfers.
+  - name: is_spend
+    data_type: boolean
+  - name: is_transfer
+    data_type: boolean
+  - name: is_refund
+    data_type: boolean
+  - name: merchant_key
+    data_type: varchar
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_merchants')
+          field: merchant_key
+  - name: merchant_name
+    data_type: varchar
+  - name: raw_description
+    data_type: varchar
+  - name: category
+    data_type: varchar
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_categories')
+          field: category
+  - name: category_group
+    data_type: varchar
+  - name: category_source
+    data_type: varchar
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - user
+          - rule
+          - merchant_memory
+          - ml
+          - unresolved
+  - name: matched_rule_id
+    data_type: varchar
+  - name: ml_category
+    data_type: varchar
+  - name: ml_confidence
+    data_type: double
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+          max_value: 1
+        config:
+          where: ml_confidence is not null
+  - name: is_pending
+    data_type: boolean
+  - name: payment_channel
+    data_type: varchar
+  - name: last_loaded_at
+    data_type: timestamp
+- name: dim_accounts
+  columns:
+  - name: account_id
+    data_tests:
+    - unique
+    - not_null
+- name: dim_categories
+  columns:
+  - name: category
+    data_tests:
+    - unique
+    - not_null
+- name: dim_merchants
+  columns:
+  - name: merchant_key
+    data_tests:
+    - unique
+    - not_null
+- name: dim_date
+  columns:
+  - name: date_day
+    data_tests:
+    - unique
+    - not_null
+- name: fct_monthly_category_spend
+  description: Month x category spend, zero-filled, with budget variance and MoM change.
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - spend_month
+        - category
+- name: fct_monthly_cashflow
+  description: Monthly income, spend, net cashflow and savings rate (transfers excluded).
+  columns:
+  - name: cashflow_month
+    data_tests:
+    - unique
+    - not_null
+- name: fct_recurring_charges
+  description: Detected subscriptions/bills with cadence, price-change flag and next expected date.
+  columns:
+  - name: merchant_key
+    data_tests:
+    - unique
+    - not_null
+  - name: cadence
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - weekly
+          - biweekly
+          - monthly
+          - annual
+- name: fct_transaction_anomalies
+  description: Explainable transaction-level anomalies from three statistical detectors.
+  columns:
+  - name: anomaly_id
+    data_tests:
+    - unique
+    - not_null
+  - name: transaction_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('fct_transactions')
+          field: transaction_id
+  - name: anomaly_type
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - amount_outlier
+          - duplicate_charge
+          - new_merchant_large
+  - name: severity
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - high
+          - medium
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - transaction_id
+        - anomaly_type
+- name: fct_monthly_spend_anomalies
+  description: Category-months whose spend is > 3 SD above the trailing 6-month mean.
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - spend_month
+        - category
+exposures:
+- name: ledgerflow_dashboard
+  label: Ledgerflow spending dashboard
+  type: dashboard
+  maturity: medium
+  url: http://localhost:8501
+  description: Streamlit app in `dashboard/app.py` reading the marts read-only.
+  depends_on:
+  - ref('fct_transactions')
+  - ref('fct_monthly_category_spend')
+  - ref('fct_monthly_cashflow')
+  - ref('fct_recurring_charges')
+  - ref('fct_transaction_anomalies')
+  - ref('fct_monthly_spend_anomalies')
+  - source('ml', 'model_runs')
+  owner:
+    name: Ledgerflow maintainers

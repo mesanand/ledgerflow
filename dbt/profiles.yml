@@ -1,0 +1,24 @@
+ledgerflow:
+  target: "{{ env_var('LEDGERFLOW_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('LEDGERFLOW_DB_PATH', '../warehouse/ledgerflow.duckdb') }}"
+      threads: 4
+    ci:
+      type: duckdb
+      path: "{{ env_var('LEDGERFLOW_DB_PATH', '../warehouse/ledgerflow.duckdb') }}"
+      threads: 4
+    # Portability target: the models use only dbt cross-database macros + ANSI-ish SQL.
+    # Not exercised in CI (no credentials) -- see ARCHITECTURE.md "Warehouse".
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'unset') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'unset') }}"
+      authenticator: snowflake_jwt
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', 'unset') }}"
+      role: TRANSFORMER
+      warehouse: TRANSFORMING_XS
+      database: LEDGERFLOW
+      schema: DBT
+      threads: 8

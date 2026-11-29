@@ -1,0 +1,25 @@
+rule_id,match_pattern,category,priority,flow_direction
+r_payroll,DIR DEP|PAYROLL,Income,10,inflow
+r_interest,^INTEREST PAYMENT,Income,10,inflow
+r_cc_payment,CARD PMT|PAYMENT THANK YOU,Transfer,5,any
+r_internal_xfer,ONLINE TRANSFER (TO|FROM),Transfer,5,any
+r_venmo,^VENMO,Transfer,20,any
+r_rent,PROP MGMT,Housing,10,outflow
+r_insurance,LEMONADE,Housing,30,outflow
+r_electric,EVERSOURCE|NATIONAL GRID,Utilities,10,outflow
+r_telecom,XFINITY|COMCAST|VERIZON,Utilities,10,outflow
+r_streaming,NETFLIX|SPOTIFY|ICLOUD|NYTIMES|CHATGPT,Subscriptions,10,outflow
+r_gym,PLANET FITNESS,Health & Fitness,10,outflow
+r_pharmacy_chain,^(CVS|WALGREENS),Health & Fitness,20,outflow
+r_grocery_chain,^(WHOLEFDS|TRADER JOE|STAR MARKET|COSTCO|INSTACART),Groceries,20,outflow
+r_coffee_chain,^(STARBUCKS|DUNKIN|BLUE BOTTLE|TATTE),Coffee,20,outflow
+r_dining_chain,^(CHIPOTLE|SWEETGREEN|CAVA|SHAKE SHACK|DOORDASH|UBER EATS),Dining,15,outflow
+r_rideshare,^(UBER TRIP|LYFT|BLUEBIKES|MBTA),Transportation,20,outflow
+r_fuel_chain,^(SHELL OIL|EXXONMOBIL),Transportation,20,outflow
+r_retail_chain,^(AMZN|TARGET|UNIQLO|BEST BUY|IKEA|ETSY),Shopping,20,any
+r_entertainment_chain,^(AMC|TICKETMASTER|STEAMGAMES),Entertainment,20,outflow
+r_beauty_chain,^SEPHORA,Personal Care,20,outflow
+r_education,^(COURSERA|UDEMY),Education,20,outflow
+r_airline,^(DELTA AIR|JETBLUE|UNITED),Travel,20,outflow
+r_lodging,^(MARRIOTT|HILTON|AIRBNB),Travel,20,outflow
+r_fees,ATM FEE|MEMBERSHIP FEE|LATE FEE,Fees & Interest,10,outflow
