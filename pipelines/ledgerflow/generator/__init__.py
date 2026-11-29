@@ -1,0 +1,1 @@
+"""Synthetic bank data generator."""
