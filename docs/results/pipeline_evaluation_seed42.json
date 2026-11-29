@@ -1,0 +1,68 @@
+{
+  "evaluated_at": "2026-11-29T07:54:20+00:00",
+  "coverage": {
+    "transactions_in_fact": 2257,
+    "matched_to_truth": 2257
+  },
+  "categorization": {
+    "overall_accuracy": 0.9685,
+    "accuracy_excluding_user_labels": 0.9645,
+    "share_by_source": {
+      "merchant_memory": 0.1365,
+      "ml": 0.0182,
+      "rule": 0.6575,
+      "unresolved": 0.0248,
+      "user": 0.163
+    },
+    "accuracy_by_source": {
+      "merchant_memory": 0.9805,
+      "ml": 0.878,
+      "rule": 1.0,
+      "unresolved": 0.0,
+      "user": 0.9891
+    }
+  },
+  "anomalies": {
+    "flagged_transactions": 37,
+    "injected": 34,
+    "recall": 0.9412,
+    "precision": 0.8649,
+    "by_type": {
+      "amount_spike": {
+        "injected": 14,
+        "caught_any_detector": 12,
+        "caught_by_expected_detector": 12,
+        "recall": 0.8571
+      },
+      "duplicate_charge": {
+        "injected": 12,
+        "caught_any_detector": 12,
+        "caught_by_expected_detector": 12,
+        "recall": 1.0
+      },
+      "new_merchant_large": {
+        "injected": 8,
+        "caught_any_detector": 8,
+        "caught_by_expected_detector": 8,
+        "recall": 1.0
+      }
+    }
+  },
+  "model": {
+    "model_version": "cat-fd11436b7e",
+    "cv_metrics": {
+      "folds": 5,
+      "gold_rows": 368,
+      "silver_rows": 1792,
+      "accuracy": 0.5679,
+      "macro_f1": 0.3193,
+      "baseline_accuracy": 0.2201,
+      "baseline_macro_f1": 0.0226,
+      "longtail_rows": 203,
+      "longtail_accuracy": 0.7241,
+      "accuracy_at_threshold": 0.8385,
+      "coverage_at_threshold": 0.5217,
+      "threshold": 0.55
+    }
+  }
+}

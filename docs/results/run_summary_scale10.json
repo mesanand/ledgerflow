@@ -1,0 +1,169 @@
+{
+  "started_at": "2026-11-29T02:52:02",
+  "stages": {
+    "generate": {
+      "transactions": 16793,
+      "events": 28911,
+      "events_by_type": {
+        "added": 22588,
+        "modified": 528,
+        "removed": 5795
+      },
+      "user_labels": 3151,
+      "injected_anomalies": 34,
+      "window": [
+        "2024-11-01",
+        "2026-10-31"
+      ],
+      "status": "success",
+      "seconds": 6.62
+    },
+    "extract_load": {
+      "accounts": 3,
+      "sync_batch_id": "sync_20261129T075210_e3898c",
+      "pages": 58,
+      "events_received": 28911,
+      "events_inserted": 28911,
+      "counts": {
+        "added": 22588,
+        "modified": 528,
+        "removed": 5795
+      },
+      "cursor_after": "djE6Mjg5MTE=",
+      "user_labels": 3151,
+      "status": "success",
+      "seconds": 8.29
+    },
+    "dbt_phase_1": {
+      "command": "build --select +int_transactions__rule_categorized resource_type:seed --indirect-selection buildable",
+      "statuses": {
+        "pass": 46,
+        "success": 9
+      },
+      "nodes": 55,
+      "status": "success",
+      "seconds": 28.2
+    },
+    "ml_categorize": {
+      "model_version": "cat-9743e92e27",
+      "trained_at": "2026-11-29T07:53:17.681542",
+      "train_rows": 16642,
+      "classes": [
+        "Coffee",
+        "Dining",
+        "Education",
+        "Entertainment",
+        "Fees & Interest",
+        "Groceries",
+        "Health & Fitness",
+        "Housing",
+        "Income",
+        "Personal Care",
+        "Shopping",
+        "Subscriptions",
+        "Transfer",
+        "Transportation",
+        "Travel",
+        "Utilities"
+      ],
+      "evaluation": {
+        "folds": 5,
+        "gold_rows": 3151,
+        "silver_rows": 13491,
+        "accuracy": 0.7667,
+        "macro_f1": 0.4816,
+        "baseline_accuracy": 0.1739,
+        "baseline_macro_f1": 0.0297,
+        "longtail_rows": 2080,
+        "longtail_accuracy": 0.9755,
+        "accuracy_at_threshold": 0.8686,
+        "coverage_at_threshold": 0.8115,
+        "threshold": 0.55
+      },
+      "status": "success",
+      "seconds": 31.73
+    },
+    "dbt_phase_2": {
+      "command": "build --select source:ml+ path:models/marts",
+      "statuses": {
+        "success": 12,
+        "pass": 52,
+        "no-op": 1
+      },
+      "nodes": 65,
+      "status": "success",
+      "seconds": 19.79
+    },
+    "evaluate": {
+      "evaluated_at": "2026-11-29T07:53:37+00:00",
+      "coverage": {
+        "transactions_in_fact": 16793,
+        "matched_to_truth": 16793
+      },
+      "categorization": {
+        "overall_accuracy": 0.9945,
+        "accuracy_excluding_user_labels": 0.9985,
+        "share_by_source": {
+          "merchant_memory": 0.2174,
+          "ml": 0.0089,
+          "rule": 0.586,
+          "unresolved": 0.0001,
+          "user": 0.1876
+        },
+        "accuracy_by_source": {
+          "merchant_memory": 0.997,
+          "ml": 0.953,
+          "rule": 1.0,
+          "unresolved": 0.0,
+          "user": 0.9768
+        }
+      },
+      "anomalies": {
+        "flagged_transactions": 55,
+        "injected": 34,
+        "recall": 0.9412,
+        "precision": 0.5818,
+        "by_type": {
+          "amount_spike": {
+            "injected": 14,
+            "caught_any_detector": 12,
+            "caught_by_expected_detector": 12,
+            "recall": 0.8571
+          },
+          "duplicate_charge": {
+            "injected": 12,
+            "caught_any_detector": 12,
+            "caught_by_expected_detector": 12,
+            "recall": 1.0
+          },
+          "new_merchant_large": {
+            "injected": 8,
+            "caught_any_detector": 8,
+            "caught_by_expected_detector": 8,
+            "recall": 1.0
+          }
+        }
+      },
+      "model": {
+        "model_version": "cat-9743e92e27",
+        "cv_metrics": {
+          "folds": 5,
+          "gold_rows": 3151,
+          "silver_rows": 13491,
+          "accuracy": 0.7667,
+          "macro_f1": 0.4816,
+          "baseline_accuracy": 0.1739,
+          "baseline_macro_f1": 0.0297,
+          "longtail_rows": 2080,
+          "longtail_accuracy": 0.9755,
+          "accuracy_at_threshold": 0.8686,
+          "coverage_at_threshold": 0.8115,
+          "threshold": 0.55
+        }
+      },
+      "status": "success",
+      "seconds": 0.12
+    }
+  },
+  "total_seconds": 94.75
+}
